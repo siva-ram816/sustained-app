@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ProjectStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  COMPLETED
+}
+
+model User {
+  id              String            @id @default(cuid())
+  email           String            @unique
+  name            String?
+  passwordHash    String
+  role            Role              @default(USER)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  lessonProgress  LessonProgress[]
+  projectProgress ProjectProgress[]
+  engagementLogs  EngagementLog[]
+}
+
+model Lesson {
+  id             String           @id @default(cuid())
+  title          String
+  slug           String           @unique
+  topic          String?
+  level          String?
+  contentMarkdown String          @db.Text
+  quiz           Json?
+  isPublished    Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  lessonProgress LessonProgress[]
+  engagementLogs EngagementLog[]
+}
+
+model LessonProgress {
+  id            String    @id @default(cuid())
+  userId        String
+  lessonId      String
+  quizScore     Int?
+  quizMaxScore  Int?
+  completedAt   DateTime?
+  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson        Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model Project {
+  id                  String            @id @default(cuid())
+  title               String
+  topic               String?
+  descriptionMarkdown String            @db.Text
+  instructionsMarkdown String           @db.Text
+  isPublished         Boolean           @default(true)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  projectProgress     ProjectProgress[]
+  engagementLogs      EngagementLog[]
+}
+
+model ProjectProgress {
+  id                 String        @id @default(cuid())
+  userId             String
+  projectId          String
+  status             ProjectStatus @default(NOT_STARTED)
+  notes              String?       @db.Text
+  completionProofUrl String?       @db.VarChar(2048)
+  updatedAt          DateTime      @updatedAt
+  createdAt          DateTime      @default(now())
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project            Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+model Resource {
+  id          String   @id @default(cuid())
+  title       String
+  url         String   @db.VarChar(2048)
+  topic       String?
+  description String?  @db.Text
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model EngagementLog {
+  id        String   @id @default(cuid())
+  userId    String
+  eventType String
+  lessonId  String?
+  projectId String?
+  eventData Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson    Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+}
+
